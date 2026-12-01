@@ -333,7 +333,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 
 <div id="main">
 <header>
-  <div class="brand"><div class="logo"></div><div class="ttl"><h1>Anubis</h1><span class="ver">V1.28</span></div><div class="rt"><button class="ib t" id="bSet" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button><button class="nb m plus" id="bDir" aria-label="Ajouter un dossier"><span class="pl">＋</span><span class="ld" id="ld" hidden><i></i><span></span></span></button></div></div>
+  <div class="brand"><div class="logo"></div><div class="ttl"><h1>Anubis</h1><span class="ver">V1.29</span></div><div class="rt"><button class="ib t" id="bSet" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button><button class="nb m plus" id="bDir" aria-label="Ajouter un dossier"><span class="pl">＋</span><span class="ld" id="ld" hidden><i></i><span></span></span></button></div></div>
 </header>
 <div id="linkBar" hidden><span></span><button id="linkGo">Relier mon dossier</button></div>
 <div class="tabs"><button class="tab on" id="tP">Playlists</button><button class="tab" id="tD">Dossiers</button><button class="tab" id="tL">Pistes</button></div>
@@ -398,7 +398,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
       <button class="srow danger" id="setWipe"><b>Vider le cache de l’application</b><span>Supprime toutes les données (liste, pochettes, réglages) pour libérer de l’espace. Tes fichiers dans Fichiers ne sont pas touchés.</span></button>
     </div>
     <div class="sgrp"><div class="shd">Affichage</div>
-      <button class="srow" id="setH"><b></b><span>Si une bande noire apparaît en bas de l’écran, laisse activé. Si le bas de l’app est coupé, désactive.</span></button>
+      <button class="srow" id="setHap"><b></b><span>Une légère vibration à chaque appui long et pendant le défilement des pistes (iPhone).</span></button>
+      <button class="srow" id="setH" style="margin-top:10px"><b></b><span>Si une bande noire apparaît en bas de l’écran, laisse activé. Si le bas de l’app est coupé, désactive.</span></button>
       <div class="sinfo" id="setDiag" style="margin-top:10px"></div></div>
     <div class="sfoot" id="setVer"></div>
   </div>
@@ -985,7 +986,7 @@ function diag(){
   const vv=window.visualViewport;
   $('#setDiag').textContent='Fenêtre '+innerWidth+'×'+innerHeight+(vv?' · visuelle '+Math.round(vv.width)+'×'+Math.round(vv.height):'')+' · écran '+screen.width+'×'+screen.height+' · zones sûres '+st+' / '+sb+' · app '+document.body.offsetHeight+(navigator.standalone?' · mode app':' · mode navigateur');
 }
-function openSettings(){$('#setVer').textContent='Anubis · '+$('.ver').textContent;updUse();fixH();diag();setEl.classList.add('open')}
+function openSettings(){$('#setVer').textContent='Anubis · '+$('.ver').textContent;updUse();fixH();updHap();diag();setEl.classList.add('open')}
 function closeSettings(){setEl.classList.remove('open')}
 $('#bSet').onclick=openSettings;
 $('#setBack').onclick=closeSettings;
@@ -1023,7 +1024,7 @@ async function exportConfig(){
   Object.values(pp).forEach(e=>{if(e.p>0&&!seen.has(e.k))plays.push(e)});
   const playlists=PL.map(p=>({id:p.id,name:p.name,items:p.keys.map(k=>{const t=byKey.get(k);if(t)return descr(t);const e=pp[k];return e?{k:e.k,n:e.n,f:e.f,s:e.s}:{k}})}));
   let noH='0';try{noH=localStorage.getItem('anubis.noH')||'0'}catch(e){}
-  const cfg={app:'anubis',type:'config',v:2,ver:$('.ver').textContent,date:new Date().toISOString(),plays,order:getOrder(),mode:{sh:!!S.shuffle,rp:S.repeat||0},sort:S.sort,noH,lastPl:S.lastPl||null,playlists};
+  const cfg={app:'anubis',type:'config',v:2,ver:$('.ver').textContent,date:new Date().toISOString(),plays,order:getOrder(),mode:{sh:!!S.shuffle,rp:S.repeat||0},sort:S.sort,noH,hap:S.hap?'1':'0',lastPl:S.lastPl||null,playlists};
   const name='anubis-reglages.json';
   const file=new File([JSON.stringify(cfg)],name,{type:'application/json'});
   try{
@@ -1053,6 +1054,7 @@ async function importConfig(file){
     if(d.mode)applyMode(!!d.mode.sh,[0,1,2].includes(d.mode.rp)?d.mode.rp:0);
     if(['new','old','az','za','plays'].includes(d.sort)){S.sort=d.sort;$('#sort').value=d.sort;try{localStorage.setItem('anubis.sort',d.sort)}catch(_){}}
     if(d.noH==='0'||d.noH==='1'){try{localStorage.setItem('anubis.noH',d.noH)}catch(_){}fixH()}
+    if(d.hap==='0'||d.hap==='1'){S.hap=d.hap==='1';try{localStorage.setItem('anubis.hap',d.hap)}catch(_){}updHap()}
     if(Array.isArray(d.playlists)){
       d.playlists.forEach(ip=>{
         if(!ip||!ip.id||!ip.name)return;
@@ -1290,7 +1292,7 @@ $('#plEdit').onclick=()=>setPle(!S.ple);
 function lpBind(el,fn){
   let t=null,x0=0,y0=0;
   const cancel=()=>{clearTimeout(t);t=null};
-  el.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.ck,.grip,.top1,.ib,.qa'))return;const p=e.touches[0];x0=p.clientX;y0=p.clientY;el._lp=false;t=setTimeout(()=>{t=null;el._lp=true;try{if(navigator.vibrate)navigator.vibrate(15)}catch(_){}fn()},480)},{passive:true});
+  el.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.ck,.grip,.top1,.ib,.qa'))return;const p=e.touches[0];x0=p.clientX;y0=p.clientY;el._lp=false;t=setTimeout(()=>{t=null;el._lp=true;haptic();fn()},480)},{passive:true});
   el.addEventListener('touchmove',e=>{const p=e.touches[0];if(Math.abs(p.clientX-x0)>10||Math.abs(p.clientY-y0)>10)cancel()},{passive:true});
   el.addEventListener('touchend',()=>{cancel();setTimeout(()=>{el._lp=false},400)},{passive:true});
   el.addEventListener('touchcancel',cancel,{passive:true});
@@ -1405,7 +1407,8 @@ function savePlOrder(ids){
 function movePlFirst(id){const ids=PL.map(p=>p.id).filter(x=>x!==id);ids.unshift(id);savePlOrder(ids);renderPlaylists();$('#main').scrollTo({top:0,behavior:'smooth'})}
 /* Ajouter juste après la piste en cours + recherche depuis le lecteur */
 function addNext(ts){S.queue.splice(S.pn,0,...ts);S.pn+=ts.length;refQ()}
-function openSrch(){$('#srch').classList.add('open');$('#sq').value='';renderSrch();$('#sq').focus({preventScroll:true})}
+let srchOpenT=0;
+function openSrch(){srchOpenT=Date.now();$('#srch').classList.add('open');$('#sq').value='';renderSrch();$('#sq').focus({preventScroll:true})}
 function closeSrch(){$('#srch').classList.remove('open');$('#sq').blur()}
 function renderSrch(){
   const q=$('#sq').value.trim().toLowerCase(),ul=$('#sres');ul.innerHTML='';
@@ -1425,6 +1428,7 @@ function renderSrch(){
   });
 }
 $('#fSearch').onclick=openSrch;$('#sqx').onclick=closeSrch;$('#sq').oninput=renderSrch;
+$('#srch').addEventListener('click',e=>{const t=e.target;if(Date.now()-srchOpenT<400)return;if(t.id==='srch'||t.id==='sres'||t.classList.contains('shint'))closeSrch()});
 /* Lecture des tags sans dépendre d'Internet (ID3v2 pour MP3, MP4/M4A) */
 let chipLast={f:null,t:0};
 async function id3Tags(file,h){
@@ -1575,6 +1579,33 @@ $('#shNow').onclick=()=>{
   play(t);if(S.cur===t){S.ref=ref;S.curQ=true}
   closeSrch();
 };
+/* Retour haptique (iOS : interrupteur natif <input switch> déclenché par programme) */
+S.hap=true;try{S.hap=localStorage.getItem('anubis.hap')!=='0'}catch(e){}
+const HAP=(()=>{
+  const l=document.createElement('label');l.setAttribute('aria-hidden','true');
+  l.style.cssText='position:fixed;left:-60px;top:-60px;width:20px;height:20px;opacity:0;pointer-events:none';
+  const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;
+  l.appendChild(i);document.body.appendChild(l);return l;
+})();
+function haptic(){
+  if(!S.hap)return;
+  try{HAP.click()}catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate(8)}catch(e){}
+}
+function updHap(){$('#setHap b').textContent='Retour haptique : '+(S.hap?'activé':'désactivé')}
+$('#setHap').onclick=()=>{S.hap=!S.hap;try{localStorage.setItem('anubis.hap',S.hap?'1':'0')}catch(e){}updHap();if(S.hap)haptic()};
+/* Crans haptiques quand les pistes défilent (comme le sélecteur de minuteur) */
+(()=>{
+  const m=$('#main');let last=-1,lt=0;
+  m.addEventListener('scroll',()=>{
+    if(!S.hap||curPage()!==1)return;
+    const r=m.querySelectorAll('#list li:not(.sent)');
+    const h=r.length>1?(r[1].offsetTop-r[0].offsetTop)||68:68;
+    const idx=Math.floor(m.scrollTop/h);
+    if(last<0){last=idx;return}
+    if(idx!==last){last=idx;const n=performance.now();if(n-lt>40){lt=n;haptic()}}
+  },{passive:true});
+})();
 let wipeT;
 $('#setWipe').onclick=e=>{
   const b=e.currentTarget,lbl=b.querySelector('b'),orig='Vider le cache de l’application';
