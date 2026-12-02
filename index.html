@@ -252,8 +252,6 @@ li.qd .ib.add{border-color:var(--g);color:var(--g)}
 .nact{display:flex;gap:10px}.nact .nb{flex:1}
 .nb.newpl{width:100%;margin-bottom:10px}
 input:not([type=range]){-webkit-text-fill-color:currentColor;caret-color:var(--c)}
-#pgs{position:relative}
-.pgclone{will-change:transform}
 /* mini player */
 #mini{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));background:#04090c;border:1.5px solid var(--c);border-radius:20px;padding:8px 10px;display:flex;align-items:center;gap:10px;box-shadow:0 0 16px rgba(0,240,255,.5),inset 0 0 14px rgba(0,240,255,.12);z-index:5;overflow:hidden}
 #mini .cv{width:46px;height:46px;border-radius:12px}
@@ -335,11 +333,10 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 
 <div id="main">
 <header>
-  <div class="brand"><div class="logo"></div><div class="ttl"><h1>Anubis</h1><span class="ver">V1.30</span></div><div class="rt"><button class="ib t" id="bSet" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button><button class="nb m plus" id="bDir" aria-label="Ajouter un dossier"><span class="pl">＋</span><span class="ld" id="ld" hidden><i></i><span></span></span></button></div></div>
+  <div class="brand"><div class="logo"></div><div class="ttl"><h1>Anubis</h1><span class="ver">V1.29</span></div><div class="rt"><button class="ib t" id="bSet" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button><button class="nb m plus" id="bDir" aria-label="Ajouter un dossier"><span class="pl">＋</span><span class="ld" id="ld" hidden><i></i><span></span></span></button></div></div>
 </header>
 <div id="linkBar" hidden><span></span><button id="linkGo">Relier mon dossier</button></div>
 <div class="tabs"><button class="tab on" id="tP">Playlists</button><button class="tab" id="tD">Dossiers</button><button class="tab" id="tL">Pistes</button></div>
-<div id="pgs">
 <div class="chips" id="chips"></div>
 <div id="sbar" hidden><input id="q" type="search" placeholder="Rechercher…"><button class="ic" id="qx" aria-label="Fermer la recherche">×</button></div>
 <div class="count"><span id="count"></span><button class="lnk" id="reorder">Réorganiser</button><button class="lnk" id="plEdit">Éditer</button><span class="sct"><button class="ic" id="bSearch" aria-label="Rechercher"><svg><use href="#i-search"/></svg></button><label class="ic" aria-label="Trier"><svg><use href="#i-sort"/></svg><select id="sort"><option value="new">Plus récents</option><option value="old">Plus anciens</option><option value="az">Titre A → Z</option><option value="za">Titre Z → A</option><option value="plays">Plus écoutées</option></select></label></span><button class="lnk" id="selAll">Tout</button><button class="lnk" id="selMode">Sélectionner</button></div>
@@ -347,7 +344,6 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 <div id="tiles"></div>
 <div id="plv"></div>
 <div class="empty" id="empty"><div class="logo big-logo"></div>Ajoute un dossier avec le bouton ＋ en haut à droite.<br>La liste est mémorisée, mais pas la musique : à chaque ouverture, touche ＋ et choisis ton dossier dans Fichiers.<br>Rien n’est envoyé sur Internet.</div>
-</div><!-- /pgs -->
 
 </div>
 <button id="toTop" aria-label="Remonter en haut"><svg><use href="#i-up"/></svg></button>
@@ -402,7 +398,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
       <button class="srow danger" id="setWipe"><b>Vider le cache de l’application</b><span>Supprime toutes les données (liste, pochettes, réglages) pour libérer de l’espace. Tes fichiers dans Fichiers ne sont pas touchés.</span></button>
     </div>
     <div class="sgrp"><div class="shd">Affichage</div>
-      <button class="srow" id="setH"><b></b><span>Si une bande noire apparaît en bas de l’écran, laisse activé. Si le bas de l’app est coupé, désactive.</span></button>
+      <button class="srow" id="setHap"><b></b><span>Une légère vibration à chaque appui long et pendant le défilement des pistes (iPhone).</span></button>
+      <button class="srow" id="setH" style="margin-top:10px"><b></b><span>Si une bande noire apparaît en bas de l’écran, laisse activé. Si le bas de l’app est coupé, désactive.</span></button>
       <div class="sinfo" id="setDiag" style="margin-top:10px"></div></div>
     <div class="sfoot" id="setVer"></div>
   </div>
@@ -761,7 +758,7 @@ $('#fClose').onclick=()=>closeFull(false);
     ok=e.touches.length===1&&!e.target.closest('input,select,textarea,.chips,.grip,.top1,.ck');
   },{passive:true});
   document.addEventListener('touchend',e=>{
-    if(S.dragging||S.pgd||!ok||!e.changedTouches.length)return;ok=false;
+    if(S.dragging||!ok||!e.changedTouches.length)return;ok=false;
     const p=e.changedTouches[0],dx=p.clientX-x0,dy=p.clientY-y0;
     if(dy>90&&dy>Math.abs(dx)*1.5&&open(full)&&!open($('#qp'))&&!open($('#sheet'))&&!open(setEl)){closeFull(false);return}
     if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*2)return;
@@ -989,7 +986,7 @@ function diag(){
   const vv=window.visualViewport;
   $('#setDiag').textContent='Fenêtre '+innerWidth+'×'+innerHeight+(vv?' · visuelle '+Math.round(vv.width)+'×'+Math.round(vv.height):'')+' · écran '+screen.width+'×'+screen.height+' · zones sûres '+st+' / '+sb+' · app '+document.body.offsetHeight+(navigator.standalone?' · mode app':' · mode navigateur');
 }
-function openSettings(){$('#setVer').textContent='Anubis · '+$('.ver').textContent;updUse();fixH();diag();setEl.classList.add('open')}
+function openSettings(){$('#setVer').textContent='Anubis · '+$('.ver').textContent;updUse();fixH();updHap();diag();setEl.classList.add('open')}
 function closeSettings(){setEl.classList.remove('open')}
 $('#bSet').onclick=openSettings;
 $('#setBack').onclick=closeSettings;
@@ -1027,7 +1024,7 @@ async function exportConfig(){
   Object.values(pp).forEach(e=>{if(e.p>0&&!seen.has(e.k))plays.push(e)});
   const playlists=PL.map(p=>({id:p.id,name:p.name,items:p.keys.map(k=>{const t=byKey.get(k);if(t)return descr(t);const e=pp[k];return e?{k:e.k,n:e.n,f:e.f,s:e.s}:{k}})}));
   let noH='0';try{noH=localStorage.getItem('anubis.noH')||'0'}catch(e){}
-  const cfg={app:'anubis',type:'config',v:2,ver:$('.ver').textContent,date:new Date().toISOString(),plays,order:getOrder(),mode:{sh:!!S.shuffle,rp:S.repeat||0},sort:S.sort,noH,lastPl:S.lastPl||null,playlists};
+  const cfg={app:'anubis',type:'config',v:2,ver:$('.ver').textContent,date:new Date().toISOString(),plays,order:getOrder(),mode:{sh:!!S.shuffle,rp:S.repeat||0},sort:S.sort,noH,hap:S.hap?'1':'0',lastPl:S.lastPl||null,playlists};
   const name='anubis-reglages.json';
   const file=new File([JSON.stringify(cfg)],name,{type:'application/json'});
   try{
@@ -1057,6 +1054,7 @@ async function importConfig(file){
     if(d.mode)applyMode(!!d.mode.sh,[0,1,2].includes(d.mode.rp)?d.mode.rp:0);
     if(['new','old','az','za','plays'].includes(d.sort)){S.sort=d.sort;$('#sort').value=d.sort;try{localStorage.setItem('anubis.sort',d.sort)}catch(_){}}
     if(d.noH==='0'||d.noH==='1'){try{localStorage.setItem('anubis.noH',d.noH)}catch(_){}fixH()}
+    if(d.hap==='0'||d.hap==='1'){S.hap=d.hap==='1';try{localStorage.setItem('anubis.hap',d.hap)}catch(_){}updHap()}
     if(Array.isArray(d.playlists)){
       d.playlists.forEach(ip=>{
         if(!ip||!ip.id||!ip.name)return;
@@ -1197,6 +1195,7 @@ function mkBtn(cls,txt,fn){const b=document.createElement('button');b.className=
 function renderPlaylists(){
   if(!document.body.classList.contains('pv'))return;
   const box=$('#plv');box.innerHTML='';
+  if(!S.ple)S.plOpen=null;
   const p=S.plOpen?PL.find(x=>x.id===S.plOpen):null;if(!p)S.plOpen=null;
   if(!p){
     $('#count').textContent=PL.length+' playlist'+(PL.length>1?'s':'');
@@ -1220,12 +1219,11 @@ function renderPlaylists(){
         b.append(g,u);
       }
       b.onclick=()=>{
-        if(S.ro||b._lp)return;
+        if(S.ro)return;
         if(S.ple){S.plOpen=q.id;renderPlaylists();$('#main').scrollTo(0,0);return}
         if(S.plq&&S.plId===q.id&&S.cur){openFull(false);return}
         playPl(q,null,false);
       };
-      lpBind(b,()=>{if(!S.ro){S.plOpen=q.id;renderPlaylists();$('#main').scrollTo(0,0)}});
       grid.appendChild(b);
     });
     box.appendChild(grid);
@@ -1245,7 +1243,7 @@ function renderPlaylists(){
     if(!armed){armed=true;del.textContent='Confirmer ?';setTimeout(()=>{armed=false;del.textContent='Supprimer'},3500);return}
     PL=PL.filter(x=>x!==p);plSave();S.plOpen=null;renderPlaylists();toast('Playlist supprimée');
   });
-  act.append(mkBtn('nb','▶ Lire',()=>playPl(p,null,false)));if(S.ple)act.append(ren,del);box.appendChild(act);
+  act.append(mkBtn('nb','▶ Lire',()=>playPl(p,null,false)),ren,del);box.appendChild(act);
   if(!ts.length){const e=document.createElement('div');e.className='pempty';e.textContent='Playlist vide. Ajoute des pistes avec le bouton + de l’onglet Pistes, puis « Ajouter à une playlist ».';box.appendChild(e)}
   const ul=document.createElement('ul');
   ts.forEach(t=>{
@@ -1254,7 +1252,7 @@ function renderPlaylists(){
     setCv(li.querySelector('.cv'),t);li.querySelector('b').textContent=title(t);li.querySelector('span').textContent=sub(t);
     const rm=document.createElement('button');rm.className='ib t add';rm.textContent='×';rm.setAttribute('aria-label','Retirer de la playlist');
     rm.onclick=e=>{e.stopPropagation();p.keys=p.keys.filter(k=>k!==t.key);if(S.plq)S.plq=S.plq.filter(x=>x!==t);plSave();renderPlaylists()};
-    if(S.ple)li.appendChild(rm);
+    li.appendChild(rm);
     li.onclick=()=>{
       if(!t.file){needLink();return}
       if(t===S.cur&&!au.ended){S.plq=plTracks(p).filter(x=>x.file);S.plId=p.id;S.shuf=null;openFull(false);return}
@@ -1281,7 +1279,7 @@ function renderPick(){
 $('#shPl').onclick=()=>{$('#shBox').classList.add('pick');$('#shCancel').textContent='Terminé';renderPick()};
 /* Mode édition des playlists */
 S.ple=false;
-function setPle(v){S.ple=v;document.body.classList.toggle('ple',v);$('#plEdit').textContent=v?'Terminé':'Éditer';render()}
+function setPle(v){S.ple=v;document.body.classList.toggle('ple',v);$('#plEdit').textContent=v?'Terminé':'Éditer';if(!v)S.plOpen=null;render()}
 $('#plEdit').onclick=()=>setPle(!S.ple);
 /* Bouton « remonter en haut » */
 (()=>{
@@ -1291,13 +1289,10 @@ $('#plEdit').onclick=()=>setPle(!S.ple);
   b.onclick=()=>m.scrollTo({top:0,behavior:'smooth'});
 })();
 /* Toucher long (dossiers) */
-let lpFiredT=0;
-/* Le clic qui suit un toucher long ne doit rien déclencher (la page peut avoir changé sous le doigt) */
-document.addEventListener('click',e=>{if(Date.now()-lpFiredT<500){e.stopPropagation();e.preventDefault()}},true);
 function lpBind(el,fn){
   let t=null,x0=0,y0=0;
   const cancel=()=>{clearTimeout(t);t=null};
-  el.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.ck,.grip,.top1,.ib,.qa'))return;const p=e.touches[0];x0=p.clientX;y0=p.clientY;el._lp=false;t=setTimeout(()=>{t=null;el._lp=true;lpFiredT=Date.now();fn()},480)},{passive:true});
+  el.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.ck,.grip,.top1,.ib,.qa'))return;const p=e.touches[0];x0=p.clientX;y0=p.clientY;el._lp=false;t=setTimeout(()=>{t=null;el._lp=true;haptic();fn()},480)},{passive:true});
   el.addEventListener('touchmove',e=>{const p=e.touches[0];if(Math.abs(p.clientX-x0)>10||Math.abs(p.clientY-y0)>10)cancel()},{passive:true});
   el.addEventListener('touchend',()=>{cancel();setTimeout(()=>{el._lp=false},400)},{passive:true});
   el.addEventListener('touchcancel',cancel,{passive:true});
@@ -1401,9 +1396,9 @@ function ckApply(){
 function ckEnd(){const d=cd;if(!d)return;cd=null;cancelAnimationFrame(d.raf);setTimeout(()=>{S.dragging=false},80)}
 /* Ordre des pages : Playlists | Dossiers | Pistes | Lecture */
 const ORDER=[2,0,1];
-function go(tgt,anim){
-  const dir=ORDER.indexOf(tgt)-ORDER.indexOf(curPage())>0?1:-1,d=anim===false?0:dir;
-  if(tgt===2)showPlaylists(d);else setTab(tgt===0,d);
+function go(tgt){
+  const dir=ORDER.indexOf(tgt)-ORDER.indexOf(curPage())>0?1:-1;
+  if(tgt===2)showPlaylists(dir);else setTab(tgt===0,dir);
 }
 function savePlOrder(ids){
   const m=new Map(PL.map(p=>[p.id,p])),out=ids.map(i=>m.get(i)).filter(Boolean);
@@ -1418,19 +1413,18 @@ function closeSrch(){$('#srch').classList.remove('open');$('#sq').blur()}
 function renderSrch(){
   const q=$('#sq').value.trim().toLowerCase(),ul=$('#sres');ul.innerHTML='';
   const hint=t=>{const d=document.createElement('div');d.className='shint';d.textContent=t;ul.appendChild(d)};
-  if(!q){hint('Tape un titre, un artiste ou un nom de fichier. Touche une piste pour la lire juste après, ou appuie longtemps pour plus de choix.');return}
+  if(!q){hint('Tape un titre, un artiste ou un nom de fichier. Touche une piste pour l’ajouter juste après celle en cours.');return}
   const res=S.tracks.filter(t=>t.file&&(title(t)+' '+t.artist+' '+t.name).toLowerCase().includes(q)).sort(CMP[S.sort]).slice(0,80);
   if(!res.length){hint('Aucun résultat');return}
   res.forEach(t=>{
     const li=document.createElement('li');
     li.innerHTML='<div class="cv noart"></div><div class="tt"><b></b><span></span></div>';
     setCv(li.querySelector('.cv'),t);li.querySelector('b').textContent=title(t);li.querySelector('span').textContent=sub(t);
-    li.onclick=()=>{
-      if(li._lp)return;
-      const i=S.queue.indexOf(t);if(i>=0){S.queue.splice(i,1);if(i<S.pn)S.pn--}
-      addNext([t]);toast('Lecture juste après');closeSrch();
-    };
-    lpBind(li,()=>openSrchSheet(t));ul.appendChild(li);
+    const b=document.createElement('button');b.className='ib t add';
+    const mark=()=>{const on=S.queue.includes(t);b.textContent=on?'✓':'+';li.classList.toggle('qd',on)};
+    mark();
+    const add=e=>{e.stopPropagation();const i=S.queue.indexOf(t);if(i>=0){S.queue.splice(i,1);if(i<S.pn)S.pn--;refQ();toast('Retiré de la liste de lecture');mark();return}addNext([t]);toast('Ajouté juste après la piste en cours');mark()};
+    b.onclick=add;li.onclick=e=>{if(li._lp)return;add(e)};lpBind(li,()=>openSrchSheet(t));li.appendChild(b);ul.appendChild(li);
   });
 }
 $('#fSearch').onclick=openSrch;$('#sqx').onclick=closeSrch;$('#sq').oninput=renderSrch;
@@ -1585,90 +1579,31 @@ $('#shNow').onclick=()=>{
   play(t);if(S.cur===t){S.ref=ref;S.curQ=true}
   closeSrch();
 };
-/* Glissé entre les onglets : la page suit le doigt (comme une page de cahier) */
-function peekPage(n){
-  const b=document.body.classList,was={tv:b.contains('tv'),pv:b.contains('pv')};
-  b.toggle('tv',n===0);b.toggle('pv',n===2);
-  render();
-  const wrap=$('#pgs'),clone=wrap.cloneNode(true);
-  const A=wrap.querySelectorAll('*'),B=clone.querySelectorAll('*');
-  for(let i=0;i<A.length;i++)B[i].style.display=getComputedStyle(A[i]).display;
-  b.toggle('tv',was.tv);b.toggle('pv',was.pv);
-  render();
-  return clone;
+/* Retour haptique (iOS : interrupteur natif <input switch> déclenché par programme) */
+S.hap=true;try{S.hap=localStorage.getItem('anubis.hap')!=='0'}catch(e){}
+const HAP=(()=>{
+  const l=document.createElement('label');l.setAttribute('aria-hidden','true');
+  l.style.cssText='position:fixed;left:-60px;top:-60px;width:20px;height:20px;opacity:0;pointer-events:none';
+  const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;
+  l.appendChild(i);document.body.appendChild(l);return l;
+})();
+function haptic(){
+  if(!S.hap)return;
+  try{HAP.click()}catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate(8)}catch(e){}
 }
-function pgReset(){
-  const c=document.getElementById('pgclone');if(c)c.remove();
-  const w=$('#pgs');w.style.transition='';w.style.transform='';S.pgd=false;
-}
-function pgBuild(g){
-  if(g.ended||g.clone)return;
-  const m=$('#main'),wrap=$('#pgs');
-  const clone=peekPage(g.tgt),regionTop=wrap.offsetTop;
-  clone.id='pgclone';clone.className='pgclone';
-  clone.style.cssText='position:absolute;pointer-events:none;width:'+g.W+'px;left:'+(wrap.offsetLeft+g.sign*g.W)+'px;top:'+(regionTop+Math.max(0,m.scrollTop-regionTop))+'px;transform:translate3d('+g.d+'px,0,0)';
-  m.appendChild(clone);g.clone=clone;g.regionTop=regionTop;
-}
-function pgStart(g,dx){
-  const pos=ORDER.indexOf(curPage()),nxt=dx<0?pos+1:pos-1;
-  if(nxt<0||nxt>2){g.mode=-1;return}
-  g.tgt=ORDER[nxt];g.sign=dx<0?1:-1;g.W=$('#pgs').offsetWidth||innerWidth;
-  g.mode=1;S.pgd=true;S.pgdT=Date.now();
-  setTimeout(()=>pgBuild(g),0);     // la copie de la page voisine est préparée juste après
-}
-function pgMove(g,dx,x){
-  const W=g.W,d=g.sign>0?Math.min(0,Math.max(-W,dx)):Math.max(0,Math.min(W,dx));
-  g.d=d;
-  const t='translate3d('+d+'px,0,0)';
-  $('#pgs').style.transform=t;if(g.clone)g.clone.style.transform=t;
-  const now=performance.now();
-  if(now>g.lt){g.vx=0.8*g.vx+0.2*((x-g.lx)/(now-g.lt));g.lx=x;g.lt=now}
-}
-function pgEnd(g,cancel){
-  g.ended=true;
-  const W=g.W,wrap=$('#pgs'),clone=g.clone,prog=Math.abs(g.d)/W;
-  const fast=Math.abs(g.vx)>0.45&&g.vx*g.sign<0;
-  const commit=!cancel&&!!clone&&(prog>0.33||(fast&&prog>0.06));
-  const done=()=>{
-    wrap.style.transition='none';wrap.style.transform='';
-    if(commit){go(g.tgt,false);const m=$('#main');if(m.scrollTop>g.regionTop)m.scrollTop=g.regionTop}
-    if(clone)clone.remove();wrap.style.transition='';
-    setTimeout(()=>{S.pgd=false},60);
-  };
-  if(!commit&&(g.d===0||!clone)){done();return}
-  const tr='transform .28s cubic-bezier(.22,.8,.24,1)',t='translate3d('+(commit?-g.sign*W:0)+'px,0,0)';
-  wrap.style.transition=tr;clone.style.transition=tr;
-  void wrap.offsetWidth;
-  wrap.style.transform=t;clone.style.transform=t;
-  setTimeout(done,300);
-}
+function updHap(){$('#setHap b').textContent='Retour haptique : '+(S.hap?'activé':'désactivé')}
+$('#setHap').onclick=()=>{S.hap=!S.hap;try{localStorage.setItem('anubis.hap',S.hap?'1':'0')}catch(e){}updHap();if(S.hap)haptic()};
+/* Crans haptiques quand les pistes défilent (comme le sélecteur de minuteur) */
 (()=>{
-  const m=$('#main');let g=null;
-  /* Les écouteurs de suivi sont posés sur l'élément touché lui-même : la page voisine est
-     préparée en reconstruisant la liste, ce qui détache cet élément du document. */
-  const mv=e=>{
-    if(!g||g.mode<0)return;
-    const p=e.touches[0],dx=p.clientX-g.x0,dy=p.clientY-g.y0;
-    if(g.mode===0){
-      if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
-      if(Math.abs(dx)>Math.abs(dy)*1.4)pgStart(g,dx);else{g.mode=-1;return}
-      if(g.mode!==1)return;
-    }
-    e.preventDefault();pgMove(g,dx,p.clientX);
-  };
-  const off=()=>{if(g&&g.el){g.el.removeEventListener('touchmove',mv);g.el.removeEventListener('touchend',en);g.el.removeEventListener('touchcancel',ca)}};
-  const en=()=>{const x=g;off();if(x&&x.mode===1)pgEnd(x,false);g=null};
-  const ca=()=>{const x=g;off();if(x&&x.mode===1)pgEnd(x,true);g=null};
-  m.addEventListener('touchstart',e=>{
-    if(g)off();g=null;
-    if(S.pgd&&Date.now()-(S.pgdT||0)>2500)pgReset();
-    if(e.touches.length!==1||S.dragging||S.pgd)return;
-    if(e.target.closest&&e.target.closest('input,select,textarea,.chips,.grip,.top1,.ck,#toTop'))return;
-    const p=e.touches[0],el=e.target;
-    g={x0:p.clientX,y0:p.clientY,mode:0,vx:0,lx:p.clientX,lt:performance.now(),d:0,el};
-    el.addEventListener('touchmove',mv,{passive:false});
-    el.addEventListener('touchend',en,{passive:true});
-    el.addEventListener('touchcancel',ca,{passive:true});
+  const m=$('#main');let last=-1,lt=0;
+  m.addEventListener('scroll',()=>{
+    if(!S.hap||curPage()!==1)return;
+    const r=m.querySelectorAll('#list li:not(.sent)');
+    const h=r.length>1?(r[1].offsetTop-r[0].offsetTop)||68:68;
+    const idx=Math.floor(m.scrollTop/h);
+    if(last<0){last=idx;return}
+    if(idx!==last){last=idx;const n=performance.now();if(n-lt>40){lt=n;haptic()}}
   },{passive:true});
 })();
 let wipeT;
