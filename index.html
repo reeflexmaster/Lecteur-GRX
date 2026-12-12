@@ -335,7 +335,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 
 <div id="main">
 <header>
-  <div class="brand"><div class="logo"></div><div class="ttl"><h1>Anubis</h1><span class="ver">V1.30</span></div><div class="rt"><button class="ib t" id="bSet" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button><button class="nb m plus" id="bDir" aria-label="Ajouter un dossier"><span class="pl">＋</span><span class="ld" id="ld" hidden><i></i><span></span></span></button></div></div>
+  <div class="brand"><div class="logo"></div><div class="ttl"><h1>Anubis</h1><span class="ver">V1.31</span></div><div class="rt"><button class="ib t" id="bSet" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button><button class="nb m plus" id="bDir" aria-label="Ajouter un dossier"><span class="pl">＋</span><span class="ld" id="ld" hidden><i></i><span></span></span></button></div></div>
 </header>
 <div id="linkBar" hidden><span></span><button id="linkGo">Relier mon dossier</button></div>
 <div class="tabs"><button class="tab on" id="tP">Playlists</button><button class="tab" id="tD">Dossiers</button><button class="tab" id="tL">Pistes</button></div>
@@ -1586,20 +1586,41 @@ $('#shNow').onclick=()=>{
   closeSrch();
 };
 /* Glissé entre les onglets : la page suit le doigt (comme une page de cahier) */
+/* Copies des pages voisines : préparées au repos (jamais pendant un geste), jetées dès que les données changent */
+const pgCache={};let pgPeeking=false,pgIdleT=0;
+function pgInval(){if(pgPeeking)return;for(const k in pgCache)delete pgCache[k];schedPeek()}
+['render','renderTiles','renderPlaylists','ui'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;window[n]=function(){pgInval();return f.apply(this,arguments)}});
 function peekPage(n){
-  const b=document.body.classList,was={tv:b.contains('tv'),pv:b.contains('pv')};
-  b.toggle('tv',n===0);b.toggle('pv',n===2);
-  render();
-  const wrap=$('#pgs'),clone=wrap.cloneNode(true);
-  const A=wrap.querySelectorAll('*'),B=clone.querySelectorAll('*');
-  for(let i=0;i<A.length;i++)B[i].style.display=getComputedStyle(A[i]).display;
-  b.toggle('tv',was.tv);b.toggle('pv',was.pv);
-  render();
-  return clone;
+  const c=pgCache[n];if(c){delete pgCache[n];return c}
+  return peekBuild(n);
+}
+function peekBuild(n){
+  pgPeeking=true;
+  try{
+    const b=document.body.classList,was={tv:b.contains('tv'),pv:b.contains('pv')},sh=S.shown;
+    b.toggle('tv',n===0);b.toggle('pv',n===2);
+    render();
+    const wrap=$('#pgs'),clone=wrap.cloneNode(true);
+    const A=wrap.querySelectorAll('*'),B=clone.querySelectorAll('*'),D=new Array(A.length);
+    for(let i=0;i<A.length;i++)D[i]=getComputedStyle(A[i]).display;
+    for(let i=0;i<A.length;i++)B[i].style.display=D[i];
+    b.toggle('tv',was.tv);b.toggle('pv',was.pv);
+    render();
+    return clone;
+  }finally{pgPeeking=false}
+}
+function schedPeek(){
+  clearTimeout(pgIdleT);
+  pgIdleT=setTimeout(function run(){
+    if(S.pgd||S.dragging||document.hidden||document.body.classList.contains('sm')||document.body.classList.contains('fsm')||S.ro||S.ple||S.plOpen||document.querySelector('.open')){pgIdleT=setTimeout(run,1500);return}
+    const pos=ORDER.indexOf(curPage());
+    for(const d of [-1,1]){const k=ORDER[pos+d];if(k!==undefined&&!pgCache[k]){pgCache[k]=peekBuild(k);break}}
+    if([-1,1].some(d=>{const k=ORDER[pos+d];return k!==undefined&&!pgCache[k]}))pgIdleT=setTimeout(run,400);
+  },900);
 }
 function pgReset(){
   const c=document.getElementById('pgclone');if(c)c.remove();
-  const w=$('#pgs');w.style.transition='';w.style.transform='';S.pgd=false;
+  const w=$('#pgs');w.style.transition='';w.style.transform='';w.style.willChange='';S.pgd=false;
 }
 function pgBuild(g){
   if(g.ended||g.clone)return;
@@ -1614,33 +1635,39 @@ function pgStart(g,dx){
   if(nxt<0||nxt>2){g.mode=-1;return}
   g.tgt=ORDER[nxt];g.sign=dx<0?1:-1;g.W=$('#pgs').offsetWidth||innerWidth;
   g.mode=1;S.pgd=true;S.pgdT=Date.now();
-  setTimeout(()=>pgBuild(g),0);     // la copie de la page voisine est préparée juste après
+  $('#pgs').style.willChange='transform';
+  if(pgCache[g.tgt])pgBuild(g);else setTimeout(()=>pgBuild(g),0);
 }
+function pgApply(g){g.raf=0;const t='translate3d('+g.d+'px,0,0)';$('#pgs').style.transform=t;if(g.clone)g.clone.style.transform=t}
 function pgMove(g,dx,x){
   const W=g.W,d=g.sign>0?Math.min(0,Math.max(-W,dx)):Math.max(0,Math.min(W,dx));
   g.d=d;
-  const t='translate3d('+d+'px,0,0)';
-  $('#pgs').style.transform=t;if(g.clone)g.clone.style.transform=t;
+  if(!g.raf)g.raf=requestAnimationFrame(()=>pgApply(g));
   const now=performance.now();
   if(now>g.lt){g.vx=0.8*g.vx+0.2*((x-g.lx)/(now-g.lt));g.lx=x;g.lt=now}
 }
 function pgEnd(g,cancel){
-  g.ended=true;
+  g.ended=true;if(g.raf){cancelAnimationFrame(g.raf);pgApply(g)}
   const W=g.W,wrap=$('#pgs'),clone=g.clone,prog=Math.abs(g.d)/W;
   const fast=Math.abs(g.vx)>0.45&&g.vx*g.sign<0;
   const commit=!cancel&&!!clone&&(prog>0.33||(fast&&prog>0.06));
+  let fin=false;
   const done=()=>{
-    wrap.style.transition='none';wrap.style.transform='';
+    if(fin)return;fin=true;
+    wrap.style.transition='none';wrap.style.transform='';wrap.style.willChange='';
     if(commit){go(g.tgt,false);const m=$('#main');if(m.scrollTop>g.regionTop)m.scrollTop=g.regionTop}
     if(clone)clone.remove();wrap.style.transition='';
-    setTimeout(()=>{S.pgd=false},60);
+    setTimeout(()=>{S.pgd=false},60);schedPeek();
   };
   if(!commit&&(g.d===0||!clone)){done();return}
-  const tr='transform .28s cubic-bezier(.22,.8,.24,1)',t='translate3d('+(commit?-g.sign*W:0)+'px,0,0)';
+  const rest=commit?W-Math.abs(g.d):Math.abs(g.d),v=Math.max(Math.abs(g.vx),0.9);
+  const ms=Math.round(Math.max(170,Math.min(320,rest/v*1.15)));
+  const tr='transform '+ms+'ms cubic-bezier(.2,.85,.25,1)',t='translate3d('+(commit?-g.sign*W:0)+'px,0,0)';
   wrap.style.transition=tr;clone.style.transition=tr;
   void wrap.offsetWidth;
   wrap.style.transform=t;clone.style.transform=t;
-  setTimeout(done,300);
+  wrap.addEventListener('transitionend',done,{once:true});
+  setTimeout(done,ms+80);
 }
 (()=>{
   const m=$('#main');let g=null;
@@ -1671,6 +1698,7 @@ function pgEnd(g,cancel){
     el.addEventListener('touchcancel',ca,{passive:true});
   },{passive:true});
 })();
+schedPeek();
 let wipeT;
 $('#setWipe').onclick=e=>{
   const b=e.currentTarget,lbl=b.querySelector('b'),orig='Vider le cache de l’application';
