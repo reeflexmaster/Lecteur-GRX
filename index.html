@@ -335,7 +335,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 
 <div id="main">
 <header>
-  <div class="brand"><div class="logo"></div><div class="ttl"><h1>Anubis</h1><span class="ver">V1.31</span></div><div class="rt"><button class="ib t" id="bSet" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button><button class="nb m plus" id="bDir" aria-label="Ajouter un dossier"><span class="pl">＋</span><span class="ld" id="ld" hidden><i></i><span></span></span></button></div></div>
+  <div class="brand"><div class="logo"></div><div class="ttl"><h1>Anubis</h1><span class="ver">V1.32</span></div><div class="rt"><button class="ib t" id="bSet" aria-label="Réglages"><svg><use href="#i-gear"/></svg></button><button class="nb m plus" id="bDir" aria-label="Ajouter un dossier"><span class="pl">＋</span><span class="ld" id="ld" hidden><i></i><span></span></span></button></div></div>
 </header>
 <div id="linkBar" hidden><span></span><button id="linkGo">Relier mon dossier</button></div>
 <div class="tabs"><button class="tab on" id="tP">Playlists</button><button class="tab" id="tD">Dossiers</button><button class="tab" id="tL">Pistes</button></div>
@@ -1632,25 +1632,47 @@ function pgBuild(g){
 }
 function pgStart(g,dx){
   const pos=ORDER.indexOf(curPage()),nxt=dx<0?pos+1:pos-1;
+  if(nxt===3&&dx<0&&S.cur){pnStart(g,'openFull');return}
   if(nxt<0||nxt>2){g.mode=-1;return}
   g.tgt=ORDER[nxt];g.sign=dx<0?1:-1;g.W=$('#pgs').offsetWidth||innerWidth;
   g.mode=1;S.pgd=true;S.pgdT=Date.now();
   $('#pgs').style.willChange='transform';
   if(pgCache[g.tgt])pgBuild(g);else setTimeout(()=>pgBuild(g),0);
 }
+/* ===== Physique des transitions : ressort amorti (comme iOS) =====
+   Le doigt entraîne la page ; au relâchement, un ressort critique repart AVEC la vitesse du doigt
+   (continuité de vitesse), et la destination est choisie par projection de l'élan. */
+const SPR_RESP=0.4;            // durée caractéristique du ressort (s)
+const PROJ=0.3;                // projection de l'élan (s) : position + vitesse × 0,3
+function spring(from,to,v0,lo,hi,step,done){
+  const w=2*Math.PI/SPR_RESP,x0=from-to,B=v0+w*x0,t0=performance.now();let raf=0,dead=false;
+  const fr=now=>{
+    if(dead)return;
+    const t=Math.max(0,(now-t0)/1000),e=Math.exp(-w*t),x=(x0+B*t)*e,v=(B-w*(x0+B*t))*e;
+    if(t>1.3||(Math.abs(x)<0.35&&Math.abs(v)<12)){step(to);done();return}
+    step(Math.max(lo,Math.min(hi,to+x)));raf=requestAnimationFrame(fr);
+  };
+  raf=requestAnimationFrame(fr);
+  return()=>{dead=true;cancelAnimationFrame(raf)};
+}
+function vSamp(g,p){const a=g.s||(g.s=[]);a.push([performance.now(),p.clientX,p.clientY]);if(a.length>10)a.shift()}
+function vOf(g,ax){      // vitesse du doigt (px/s) sur les ~100 derniers ms ; 0 si le doigt s'est arrêté
+  const a=g.s||[],n=a.length;if(n<2)return 0;
+  const l=a[n-1];if(performance.now()-l[0]>90)return 0;
+  let f=a[0];for(let i=n-1;i>=0;i--){f=a[i];if(l[0]-a[i][0]>=90)break}
+  const dt=l[0]-f[0];if(dt<8)return 0;
+  const i=ax==='x'?1:2;return(l[i]-f[i])/dt*1000;
+}
+/* --- Pages (onglets) --- */
 function pgApply(g){g.raf=0;const t='translate3d('+g.d+'px,0,0)';$('#pgs').style.transform=t;if(g.clone)g.clone.style.transform=t}
-function pgMove(g,dx,x){
-  const W=g.W,d=g.sign>0?Math.min(0,Math.max(-W,dx)):Math.max(0,Math.min(W,dx));
-  g.d=d;
+function pgMove(g,dx){
+  const W=g.W;g.d=g.sign>0?Math.min(0,Math.max(-W,dx)):Math.max(0,Math.min(W,dx));
   if(!g.raf)g.raf=requestAnimationFrame(()=>pgApply(g));
-  const now=performance.now();
-  if(now>g.lt){g.vx=0.8*g.vx+0.2*((x-g.lx)/(now-g.lt));g.lx=x;g.lt=now}
 }
 function pgEnd(g,cancel){
   g.ended=true;if(g.raf){cancelAnimationFrame(g.raf);pgApply(g)}
-  const W=g.W,wrap=$('#pgs'),clone=g.clone,prog=Math.abs(g.d)/W;
-  const fast=Math.abs(g.vx)>0.45&&g.vx*g.sign<0;
-  const commit=!cancel&&!!clone&&(prog>0.33||(fast&&prog>0.06));
+  const W=g.W,wrap=$('#pgs'),clone=g.clone,v=cancel?0:vOf(g,'x'),proj=g.d+v*PROJ;
+  const commit=!cancel&&!!clone&&(g.sign>0?proj<-W/2:proj>W/2);
   let fin=false;
   const done=()=>{
     if(fin)return;fin=true;
@@ -1659,44 +1681,100 @@ function pgEnd(g,cancel){
     if(clone)clone.remove();wrap.style.transition='';
     setTimeout(()=>{S.pgd=false},60);schedPeek();
   };
-  if(!commit&&(g.d===0||!clone)){done();return}
-  const rest=commit?W-Math.abs(g.d):Math.abs(g.d),v=Math.max(Math.abs(g.vx),0.9);
-  const ms=Math.round(Math.max(170,Math.min(320,rest/v*1.15)));
-  const tr='transform '+ms+'ms cubic-bezier(.2,.85,.25,1)',t='translate3d('+(commit?-g.sign*W:0)+'px,0,0)';
-  wrap.style.transition=tr;clone.style.transition=tr;
-  void wrap.offsetWidth;
-  wrap.style.transform=t;clone.style.transform=t;
-  wrap.addEventListener('transitionend',done,{once:true});
-  setTimeout(done,ms+80);
+  const to=commit?-g.sign*W:0;
+  if(!clone||Math.abs(g.d-to)<0.5){done();return}
+  const lo=Math.min(0,to),hi=Math.max(0,to);
+  spring(g.d,to,v,lo,hi,p=>{g.d=p;pgApply(g)},done);
 }
+/* --- Panneaux (lecteur, liste de lecture) : ils suivent le doigt --- */
+const PNL={
+  openFull:{el:()=>$('#full'),ax:'x',open:true,fr:.5,prep(){const F=$('#full');F.classList.remove('h');F.classList.add('open')},hid(){const F=$('#full');F.classList.remove('open');F.classList.add('h')},sho(){}},
+  openQ:{el:()=>$('#qp'),ax:'x',open:true,fr:.5,prep(){renderQ();$('#qp').classList.add('open')},hid(){$('#qp').classList.remove('open')},sho(){qScroll()}},
+  closeQ:{el:()=>$('#qp'),ax:'x',open:false,fr:.5,prep(){},hid(){$('#qp').classList.remove('open')},sho(){}},
+  closeFullX:{el:()=>$('#full'),ax:'x',open:false,fr:.5,prep(){},hid(){closeFull(true)},sho(){}},
+  closeFullY:{el:()=>$('#full'),ax:'y',open:false,fr:.3,prep(){},hid(){closeFull(false)},sho(){}}
+};
+function pnApply(g){g.raf=0;g.el2.style.transform=g.c.ax==='x'?'translate3d('+g.pos+'px,0,0)':'translate3d(0,'+g.pos+'px,0)'}
+function pnStart(g,kind){
+  const c=PNL[kind],el=c.el();g.mode=2;g.c=c;g.el2=el;g.E=c.ax==='x'?innerWidth:innerHeight;
+  g.base=c.open?g.E:0;g.pos=g.base;S.pgd=true;S.pgdT=Date.now();
+  el.style.transition='none';c.prep();pnApply(g);
+}
+function pnMove(g,dx,dy){
+  g.pos=Math.max(0,Math.min(g.E,g.base+(g.c.ax==='x'?dx:dy)));
+  if(!g.raf)g.raf=requestAnimationFrame(()=>pnApply(g));
+}
+function pnEnd(g,cancel){
+  if(g.raf){cancelAnimationFrame(g.raf);pnApply(g)}
+  const v=cancel?0:vOf(g,g.c.ax),proj=g.pos+v*PROJ,hide=proj>g.E*g.c.fr,to=hide?g.E:0;
+  const el=g.el2,c=g.c;
+  const fin=()=>{el.style.transition='none';el.style.transform='';(hide?c.hid:c.sho)();void el.offsetWidth;el.style.transition='';setTimeout(()=>{S.pgd=false},60)};
+  if(Math.abs(g.pos-to)<0.5){fin();return}
+  spring(g.pos,to,v,0,g.E,p=>{g.pos=p;pnApply(g)},fin);
+}
+/* --- Écouteurs : pages (zone #main) --- */
 (()=>{
   const m=$('#main');let g=null;
-  /* Les écouteurs de suivi sont posés sur l'élément touché lui-même : la page voisine est
-     préparée en reconstruisant la liste, ce qui détache cet élément du document. */
   const mv=e=>{
     if(!g||g.mode<0)return;
     const p=e.touches[0],dx=p.clientX-g.x0,dy=p.clientY-g.y0;
+    vSamp(g,p);
     if(g.mode===0){
       if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
       if(Math.abs(dx)>Math.abs(dy)*1.4)pgStart(g,dx);else{g.mode=-1;return}
-      if(g.mode!==1)return;
+      if(g.mode<1)return;
     }
-    e.preventDefault();pgMove(g,dx,p.clientX);
+    e.preventDefault();
+    if(g.mode===1)pgMove(g,dx);else pnMove(g,dx,dy);
   };
   const off=()=>{if(g&&g.el){g.el.removeEventListener('touchmove',mv);g.el.removeEventListener('touchend',en);g.el.removeEventListener('touchcancel',ca)}};
-  const en=()=>{const x=g;off();if(x&&x.mode===1)pgEnd(x,false);g=null};
-  const ca=()=>{const x=g;off();if(x&&x.mode===1)pgEnd(x,true);g=null};
+  const fin=c=>{const x=g;off();g=null;if(!x)return;if(x.mode===1)pgEnd(x,c);else if(x.mode===2)pnEnd(x,c)};
+  const en=()=>fin(false),ca=()=>fin(true);
   m.addEventListener('touchstart',e=>{
     if(g)off();g=null;
     if(S.pgd&&Date.now()-(S.pgdT||0)>2500)pgReset();
     if(e.touches.length!==1||S.dragging||S.pgd)return;
     if(e.target.closest&&e.target.closest('input,select,textarea,.chips,.grip,.top1,.ck,#toTop'))return;
     const p=e.touches[0],el=e.target;
-    g={x0:p.clientX,y0:p.clientY,mode:0,vx:0,lx:p.clientX,lt:performance.now(),d:0,el};
+    g={x0:p.clientX,y0:p.clientY,mode:0,d:0,el};vSamp(g,p);
     el.addEventListener('touchmove',mv,{passive:false});
     el.addEventListener('touchend',en,{passive:true});
     el.addEventListener('touchcancel',ca,{passive:true});
   },{passive:true});
+})();
+/* --- Écouteurs : lecteur (#full) et liste de lecture (#qp) --- */
+(()=>{
+  const F=$('#full'),Q=$('#qp'),op=el=>el.classList.contains('open');
+  let g=null;
+  const busy=P=>op($('#sheet'))||op(setEl)||op($('#srch'))||op($('#npl'))||(P===F&&op(Q));
+  const mv=e=>{
+    if(!g||g.mode<0)return;
+    const p=e.touches[0],dx=p.clientX-g.x0,dy=p.clientY-g.y0;
+    vSamp(g,p);
+    if(g.mode===0){
+      if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+      const hz=Math.abs(dx)>Math.abs(dy)*1.4,vt=dy>0&&dy>Math.abs(dx)*1.4;
+      let k=null;
+      if(g.P===Q){if(hz&&dx>0)k='closeQ'}
+      else if(hz)k=dx<0?'openQ':'closeFullX';else if(vt)k='closeFullY';
+      if(!k){g.mode=-1;return}
+      pnStart(g,k);
+    }
+    e.preventDefault();pnMove(g,dx,dy);
+  };
+  const off=()=>{if(g&&g.el){g.el.removeEventListener('touchmove',mv);g.el.removeEventListener('touchend',en);g.el.removeEventListener('touchcancel',ca)}};
+  const fin=c=>{const x=g;off();g=null;if(x&&x.mode===2)pnEnd(x,c)};
+  const en=()=>fin(false),ca=()=>fin(true);
+  [F,Q].forEach(P=>P.addEventListener('touchstart',e=>{
+    if(g)off();g=null;
+    if(e.touches.length!==1||S.dragging||S.pgd||!op(P)||busy(P))return;
+    if(e.target.closest&&e.target.closest('input,select,textarea,.grip'))return;
+    const p=e.touches[0],el=e.target;
+    g={x0:p.clientX,y0:p.clientY,mode:0,P,el};vSamp(g,p);
+    el.addEventListener('touchmove',mv,{passive:false});
+    el.addEventListener('touchend',en,{passive:true});
+    el.addEventListener('touchcancel',ca,{passive:true});
+  },{passive:true}));
 })();
 schedPeek();
 let wipeT;
